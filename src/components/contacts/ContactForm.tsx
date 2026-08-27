@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AlertCircle, Loader2 } from "lucide-react";
 import Field from "@/components/ui/Field";
 import Button, { buttonClasses } from "@/components/ui/Button";
+import ContactAvatar from "@/components/contacts/ContactAvatar";
 import { CONTACT_FIELD_GROUPS } from "@/lib/contacts/schema";
 import {
   EMPTY_FORM_STATE,
@@ -69,6 +70,43 @@ export default function ContactForm({
           <span>{state.message}</span>
         </div>
       ) : null}
+
+      <fieldset className="space-y-4">
+        <legend className="sr-only">Profile photo</legend>
+        <div className="border-b border-hairline pb-2">
+          <h2 className="font-display text-sm font-semibold text-foreground">
+            Profile photo
+          </h2>
+          <p className="text-[13px] text-muted-foreground">
+            Optional. JPEG or PNG, up to 512 KB. Shows as a circular avatar.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4">
+          {contact ? <ContactAvatar contact={contact} size="lg" /> : null}
+          <div className="space-y-2">
+            <label
+              htmlFor="photo_file"
+              className="block text-sm font-medium text-foreground"
+            >
+              Upload photo
+            </label>
+            <input
+              id="photo_file"
+              name="photo_file"
+              type="file"
+              accept="image/*"
+              className="block w-full max-w-sm text-sm text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-foreground"
+            />
+            {contact?.photo ? (
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                <input type="checkbox" name="remove_photo" className="rounded border-hairline" />
+                Remove current photo
+              </label>
+            ) : null}
+          </div>
+        </div>
+      </fieldset>
 
       {CONTACT_FIELD_GROUPS.map((group) => (
         <fieldset key={group.title} className="space-y-4">

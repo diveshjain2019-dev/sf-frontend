@@ -7,6 +7,7 @@ import {
   apiErrorMessage,
   createContact,
   deleteContact,
+  getContact,
   replaceContact,
   toFieldErrors,
 } from "@/lib/contacts/api";
@@ -26,6 +27,46 @@ function invalidate(contactId?: number) {
 
 const UNREACHABLE =
   "Could not reach the Contacts API. Check that the backend is running.";
+
+const MAX_PHOTO_BYTES = 512 * 1024;
+
+type PhotoResolution =
+  | { ok: true; photo: string | null }
+  | { ok: false; message: string };
+
+async function resolvePhoto(
+  formData: FormData,
+  contactId: number | null,
+): Promise<PhotoResolution> {
+  if (formData.get("remove_photo") === "on") {
+    return { ok: true, photo: null };
+  }
+
+  const photoFile = formData.get("photo_file");
+  if (photoFile instanceof File && photoFile.size > 0) {
+    if (!photoFile.type.startsWith("image/")) {
+      return { ok: false, message: "Profile photo must be an image file." };
+    }
+    if (photoFile.size > MAX_PHOTO_BYTES) {
+      return {
+        ok: false,
+        message: "Profile photo must be 512 KB or smaller.",
+      };
+    }
+    const buffer = Buffer.from(await photoFile.arrayBuffer());
+    return {
+      ok: true,
+      photo: `data:${photoFile.type};base64,${buffer.toString("base64")}`,
+    };
+  }
+
+  if (contactId !== null) {
+    const existing = await getContact(contactId);
+    return { ok: true, photo: existing?.photo ?? null };
+  }
+
+  return { ok: true, photo: null };
+}
 
 /**
  * Create (when `contactId` is null) or fully replace a contact.
@@ -50,12 +91,19 @@ export async function saveContactAction(
     };
   }
 
+  const photoResult = await resolvePhoto(formData, contactId);
+  if (!photoResult.ok) {
+    return { status: "error", message: photoResult.message, values };
+  }
+
+  const payload = { ...parsed.data, photo: photoResult.photo };
+
   let saved: Contact;
   try {
     saved =
       contactId === null
-        ? await createContact(parsed.data)
-        : await replaceContact(contactId, parsed.data);
+        ? await createContact(payload)
+        : await replaceContact(contactId, payload);
   } catch (error) {
     if (error instanceof ApiUnreachableError) {
       return { status: "error", message: UNREACHABLE, values };
